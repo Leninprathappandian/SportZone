@@ -2,6 +2,10 @@
 pipeline {
     agent any
 
+    options {
+        skipDefaultCheckout(true)
+    }
+
     environment {
         AWS_REGION = 'ap-southeast-2'
         AWS_ACCOUNT_ID = '428819150292'
@@ -17,10 +21,22 @@ pipeline {
             }
         }
 
-        stage('Build Docker Image') {
+        stage('Build Frontend Image') {
             steps {
                 sh '''
-                    docker build -t sportzone-demo:${IMAGE_TAG} .
+                    docker build \
+                    -t sportzone-frontend:${IMAGE_TAG} \
+                    ./frontend
+                '''
+            }
+        }
+
+        stage('Build Backend Image') {
+            steps {
+                sh '''
+                    docker build \
+                    -t sportzone-backend:${IMAGE_TAG} \
+                    ./backend
                 '''
             }
         }
@@ -43,20 +59,26 @@ pipeline {
             }
         }
 
-        stage('Tag Docker Image') {
+        stage('Tag Images') {
             steps {
                 sh '''
-                    docker tag sportzone-demo:${IMAGE_TAG} \
-                    ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${IMAGE_TAG}
+                    docker tag sportzone-frontend:${IMAGE_TAG} \
+                    ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:frontend-${IMAGE_TAG}
+
+                    docker tag sportzone-backend:${IMAGE_TAG} \
+                    ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:backend-${IMAGE_TAG}
                 '''
             }
         }
 
-        stage('Push to ECR') {
+        stage('Push Images to ECR') {
             steps {
                 sh '''
                     docker push \
-                    ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${IMAGE_TAG}
+                    ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:frontend-${IMAGE_TAG}
+
+                    docker push \
+                    ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:backend-${IMAGE_TAG}
                 '''
             }
         }
@@ -64,8 +86,9 @@ pipeline {
 
     post {
         success {
-            echo 'Docker image successfully pushed to AWS ECR!'
+            echo 'SportZone frontend and backend images pushed successfully!'
         }
+
         failure {
             echo 'Pipeline failed. Check the console output.'
         }
